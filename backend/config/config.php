@@ -5,3 +5,4 @@ define('DB_USER', getenv('DB_USER') ?: 'avnadmin');
 define('DB_PASS', getenv('DB_PASS') ?: '');
 define('BASE_URL', 'https://battlemania-api.onrender.com/');
 define('TOKEN_TTL_DAYS', 30);
+define('APP_DEBUG', false);
