@@ -70,7 +70,7 @@ class Api {
   static Future<Map<String, dynamic>> _send(Future<http.Response> Function() fn) async {
     http.Response r;
     try {
-      r = await fn().timeout(const Duration(seconds: 25));
+      r = await fn().timeout(const Duration(seconds: 60));
     } on TimeoutException {
       throw ApiException('Request timed out', 'timeout', 0);
     } on SocketException {
