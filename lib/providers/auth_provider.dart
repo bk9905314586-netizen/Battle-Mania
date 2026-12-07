@@ -11,6 +11,8 @@ class AuthProvider extends ChangeNotifier {
 
   bool get loggedIn => Api.token != null && user != null;
   double get balance => toD(user?['wallet_balance']);
+  double get depositCoins => toD(user?['deposit_balance']);
+  double get winningCoins => toD(user?['winning_balance']);
   String get username => (user?['username'] ?? '').toString();
 
   AuthProvider() {

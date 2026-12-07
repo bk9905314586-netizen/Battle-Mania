@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../core/api.dart';
 import '../../core/l10n.dart';
 import '../../core/theme.dart';
@@ -23,7 +24,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   Future<void> _load() async {
     setState(() {
-      _loading = true;
+      _loading = _items.isEmpty;
       _error = null;
     });
     try {
@@ -66,22 +67,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       } catch (_) {}
     }
     if (!mounted) return;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.card,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (c) => Padding(
-        padding: const EdgeInsets.all(22),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text((n['title'] ?? '').toString(), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 4),
-          Text(fmtDateTime(n['created_at']), style: const TextStyle(color: AppColors.textDim, fontSize: 12)),
-          const SizedBox(height: 14),
-          Text((n['message'] ?? '').toString(), style: const TextStyle(height: 1.5, color: Colors.white70)),
-          const SizedBox(height: 10),
-        ]),
-      ),
-    );
+    showPopup(context, title: (n['title'] ?? '').toString(), message: '${(n['message'] ?? '')}\n\n${fmtDateTime(n['created_at'])}', icon: _icon((n['type'] ?? '').toString()));
   }
 
   IconData _icon(String t) {
@@ -105,12 +91,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(context.tr('notifications')), actions: [
-        if (_items.any((n) => n['is_read'] != true)) TextButton(onPressed: _markAll, child: Text(context.tr('mark_all_read'))),
-      ]),
+    context.watch<LangProvider>();
+    final hasUnread = _items.any((n) => n['is_read'] != true);
+    return AppScaffold(
+      title: context.tr('notifications'),
+      actions: [if (hasUnread) Pressable(onTap: _markAll, child: Padding(padding: const EdgeInsets.all(10), child: Icon(Icons.done_all_rounded, color: AppColors.blue)))],
       body: _loading
-          ? const Center(child: RotatingLogo(size: 60))
+          ? const SkeletonList(count: 4, height: 84)
           : _error != null
               ? ErrorState(message: _error!, onRetry: _load)
               : _items.isEmpty
@@ -118,31 +105,30 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   : RefreshIndicator(
                       onRefresh: _load,
                       child: ListView.builder(
-                        padding: const EdgeInsets.only(top: 6, bottom: 24),
+                        padding: const EdgeInsets.only(top: 6, bottom: 30),
                         itemCount: _items.length,
                         itemBuilder: (_, i) {
                           final n = _items[i];
                           final unread = n['is_read'] != true;
-                          return GlassCard(
-                            margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                            onTap: () => _open(n),
-                            gradient: unread ? LinearGradient(colors: [AppColors.purple.withOpacity(0.22), AppColors.blue.withOpacity(0.1)]) : null,
-                            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(gradient: AppColors.grad, shape: BoxShape.circle), child: Icon(_icon((n['type'] ?? '').toString()), size: 18)),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                  Row(children: [
-                                    Expanded(child: Text((n['title'] ?? '').toString(), style: TextStyle(fontWeight: unread ? FontWeight.w900 : FontWeight.w600))),
-                                    if (unread) Container(width: 9, height: 9, decoration: const BoxDecoration(color: AppColors.blue, shape: BoxShape.circle)),
+                          return FadeSlide(
+                            index: i,
+                            child: AppCard(
+                              margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                              onTap: () => _open(n),
+                              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Container(width: 46, height: 46, decoration: BoxDecoration(gradient: unread ? AppColors.grad : null, color: unread ? null : const Color(0xFFEAF3FF), borderRadius: BorderRadius.circular(16)), child: Icon(_icon((n['type'] ?? '').toString()), size: 22, color: unread ? Colors.white : AppColors.blue)),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                    Row(children: [Expanded(child: Text((n['title'] ?? '').toString(), style: TextStyle(fontWeight: unread ? FontWeight.w900 : FontWeight.w700))), if (unread) Container(width: 9, height: 9, decoration: const BoxDecoration(color: AppColors.blue, shape: BoxShape.circle))]),
+                                    const SizedBox(height: 3),
+                                    Text((n['message'] ?? '').toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.dim, fontSize: 13)),
+                                    const SizedBox(height: 4),
+                                    Text(fmtDateTime(n['created_at']), style: const TextStyle(color: AppColors.dim, fontSize: 11)),
                                   ]),
-                                  const SizedBox(height: 3),
-                                  Text((n['message'] ?? '').toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white60, fontSize: 13)),
-                                  const SizedBox(height: 4),
-                                  Text(fmtDateTime(n['created_at']), style: const TextStyle(color: AppColors.textDim, fontSize: 11)),
-                                ]),
-                              ),
-                            ]),
+                                ),
+                              ]),
+                            ),
                           );
                         },
                       ),

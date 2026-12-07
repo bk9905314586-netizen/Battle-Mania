@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/l10n.dart';
 import '../core/theme.dart';
-import 'contests/my_contests_tab.dart';
+import '../widgets/common.dart';
+import 'contests/contest_widgets.dart';
 import 'home/home_tab.dart';
 import 'leaderboard/leaderboard_tab.dart';
 import 'profile/profile_tab.dart';
@@ -20,7 +21,7 @@ class _MainShellState extends State<MainShell> {
 
   void go(int i) {
     setState(() {
-      if (i != _index) _ver[i]++; // refresh data when a tab is opened again
+      if (i != _index) _ver[i]++; // reload data when a tab is opened
       _index = i;
     });
   }
@@ -35,12 +36,12 @@ class _MainShellState extends State<MainShell> {
       WalletTab(key: ValueKey('w${_ver[3]}')),
       ProfileTab(key: ValueKey('p${_ver[4]}'), onGoTab: go),
     ];
-    final items = [
-      [Icons.home_rounded, L.t('nav_home')],
-      [Icons.emoji_events_rounded, L.t('nav_contest')],
-      [Icons.leaderboard_rounded, L.t('nav_leaderboard')],
-      [Icons.account_balance_wallet_rounded, L.t('nav_wallet')],
-      [Icons.person_rounded, L.t('nav_profile')],
+    final items = <List<dynamic>>[
+      [Icons.home_rounded, 'nav_home'],
+      [Icons.sports_esports_rounded, 'nav_contest'],
+      [Icons.leaderboard_rounded, 'nav_leaderboard'],
+      [Icons.account_balance_wallet_rounded, 'nav_wallet'],
+      [Icons.person_rounded, 'nav_profile'],
     ];
     return PopScope(
       canPop: _index == 0,
@@ -48,49 +49,44 @@ class _MainShellState extends State<MainShell> {
         if (!didPop) go(0);
       },
       child: Scaffold(
-        body: IndexedStack(
-          index: _index,
-          children: [
-            for (int i = 0; i < tabs.length; i++)
-              AnimatedOpacity(opacity: i == _index ? 1 : 0, duration: const Duration(milliseconds: 280), child: tabs[i]),
-          ],
-        ),
-        bottomNavigationBar: Container(
-          decoration: BoxDecoration(
-            color: const Color(0xFF0E0E1C),
-            border: Border(top: BorderSide(color: Colors.white.withOpacity(0.08))),
-            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.5), blurRadius: 20)],
+        extendBody: true,
+        backgroundColor: AppColors.bg,
+        body: GradientBg(
+          child: IndexedStack(
+            index: _index,
+            children: [
+              for (int i = 0; i < tabs.length; i++) AnimatedOpacity(opacity: i == _index ? 1 : 0, duration: const Duration(milliseconds: 300), child: tabs[i]),
+            ],
           ),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-              child: Row(children: [
-                for (int i = 0; i < items.length; i++)
-                  Expanded(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => go(i),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 250),
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        decoration: BoxDecoration(
-                          gradient: i == _index ? LinearGradient(colors: [AppColors.purple.withOpacity(0.3), AppColors.blue.withOpacity(0.2)]) : null,
-                          borderRadius: BorderRadius.circular(14),
+        ),
+        bottomNavigationBar: SafeArea(
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            padding: const EdgeInsets.all(7),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30), boxShadow: const [BoxShadow(color: Color(0x332F8CFF), blurRadius: 30, offset: Offset(0, 12))]),
+            child: Row(children: [
+              for (int i = 0; i < items.length; i++)
+                Expanded(
+                  child: Pressable(
+                    onTap: () => go(i),
+                    scale: 0.9,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 280),
+                      curve: Curves.easeOutCubic,
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(gradient: i == _index ? AppColors.grad : null, borderRadius: BorderRadius.circular(23), boxShadow: i == _index ? [BoxShadow(color: AppColors.blue.withOpacity(0.35), blurRadius: 14, offset: const Offset(0, 6))] : null),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        AnimatedScale(scale: i == _index ? 1.12 : 1, duration: const Duration(milliseconds: 280), child: Icon(items[i][0] as IconData, size: 24, color: i == _index ? Colors.white : AppColors.dim)),
+                        const SizedBox(height: 3),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: FittedBox(fit: BoxFit.scaleDown, child: Text(L.t(items[i][1] as String), maxLines: 1, style: TextStyle(fontSize: 10.5, fontWeight: i == _index ? FontWeight.w900 : FontWeight.w600, color: i == _index ? Colors.white : AppColors.dim))),
                         ),
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(items[i][0] as IconData, size: 24, color: i == _index ? Colors.white : AppColors.textDim),
-                          const SizedBox(height: 2),
-                          Text(items[i][1] as String,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 10.5, fontWeight: i == _index ? FontWeight.w800 : FontWeight.w500, color: i == _index ? Colors.white : AppColors.textDim)),
-                        ]),
-                      ),
+                      ]),
                     ),
                   ),
-              ]),
-            ),
+                ),
+            ]),
           ),
         ),
       ),

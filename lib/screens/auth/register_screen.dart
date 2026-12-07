@@ -6,7 +6,8 @@ import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/common.dart';
-import '../main_shell.dart';
+import '../splash_screen.dart';
+import 'auth_widgets.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -19,6 +20,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _c = {for (final k in ['first_name', 'last_name', 'username', 'mobile', 'email', 'promo_code', 'password', 'confirm_password']) k: TextEditingController()};
   Map<String, String> _server = {};
   bool _show = false;
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -34,157 +36,106 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return _server[k];
   }
 
+  bool _name(String s) => RegExp(r"^[A-Za-z .'-]{1,50}$").hasMatch(s) || s.runes.any((r) => r > 127);
+
   Future<void> _submit() async {
     setState(() => _server = {});
     if (!_form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
     final auth = context.read<AuthProvider>();
-    final body = {for (final e in _c.entries) e.key: (e.key == 'password' || e.key == 'confirm_password') ? e.value.text : e.value.text.trim()};
+    final body = <String, dynamic>{for (final e in _c.entries) e.key: (e.key == 'password' || e.key == 'confirm_password') ? e.value.text : e.value.text.trim()};
+    setState(() => _busy = true);
     try {
-      await withLoader(context, () => auth.register(body));
+      await auth.register(body);
     } on ApiException catch (e) {
       if (!mounted) return;
-      if (e.errors.isNotEmpty) {
-        setState(() => _server = e.errors);
-        _form.currentState!.validate();
-      }
-      toast(context, e.errors.isEmpty ? e.text : L.t('fix_errors'), error: true);
+      setState(() {
+        _busy = false;
+        if (e.errors.isNotEmpty) _server = e.errors;
+      });
+      if (e.errors.isNotEmpty) _form.currentState!.validate();
+      showPopup(context, title: L.t('register_failed'), message: e.errors.isEmpty ? e.text : L.t('fix_errors'), icon: Icons.error_rounded, color: AppColors.red);
       return;
     }
     if (!mounted) return;
-    await showDialog(context: context, barrierDismissible: false, builder: (_) => const _SuccessDialog());
+    await showPopup(context, title: L.t('register_success'), message: L.t('register_success_sub'), icon: Icons.check_rounded, color: AppColors.green, primary: L.t('continue'));
     if (!mounted) return;
-    await withLoader(context, () => Future.delayed(const Duration(milliseconds: 1500)));
-    if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(fadeRoute(const MainShell()), (r) => false);
+    Navigator.of(context).pushAndRemoveUntil(fadeRoute(const WelcomeLoader()), (r) => false);
   }
 
   @override
   Widget build(BuildContext context) {
     context.watch<LangProvider>();
-    final eye = IconButton(
-      icon: Icon(_show ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 20, color: AppColors.textDim),
-      onPressed: () => setState(() => _show = !_show),
-    );
+    final eye = IconButton(icon: Icon(_show ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 20, color: AppColors.dim), onPressed: () => setState(() => _show = !_show));
     return Scaffold(
-      appBar: AppBar(title: Text(L.t('create_account'))),
-      body: SafeArea(
+      body: GradientBg(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 30),
-          child: Form(
-            key: _form,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(L.t('register_sub'), style: const TextStyle(color: AppColors.textDim)),
-              const SizedBox(height: 18),
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(
-                  child: AppField(
-                    controller: _c['first_name']!, label: L.t('first_name'), icon: Icons.badge_outlined, capitalization: TextCapitalization.words,
-                    validator: (v) => _req('first_name', v, (s) => RegExp(r"^[A-Za-z .'-]{1,50}$").hasMatch(s) || s.runes.any((r) => r > 127), 'invalid_name'),
+          child: Column(children: [
+            AuthHero(height: 230, showTagline: false, onBack: () => Navigator.of(context).maybePop()),
+            Transform.translate(
+              offset: const Offset(0, -34),
+              child: FadeSlide(
+                index: 2,
+                child: AuthCard(
+                  child: Form(
+                    key: _form,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(L.t('create_account'), style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 4),
+                      Text(L.t('register_sub'), style: const TextStyle(color: AppColors.dim, fontSize: 13)),
+                      const SizedBox(height: 20),
+                      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Expanded(child: AppField(controller: _c['first_name']!, label: L.t('first_name'), icon: Icons.badge_rounded, capitalization: TextCapitalization.words, validator: (v) => _req('first_name', v, _name, 'invalid_name'))),
+                        const SizedBox(width: 10),
+                        Expanded(child: AppField(controller: _c['last_name']!, label: L.t('last_name'), capitalization: TextCapitalization.words, validator: (v) => _req('last_name', v, _name, 'invalid_name'))),
+                      ]),
+                      AppField(
+                        controller: _c['username']!, label: L.t('username'), icon: Icons.alternate_email_rounded, maxLength: 20,
+                        formatters: [FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9_]'))],
+                        validator: (v) => _req('username', v, (s) => RegExp(r'^[A-Za-z0-9_]{3,20}$').hasMatch(s), 'invalid_username'),
+                      ),
+                      AppField(
+                        controller: _c['mobile']!, label: L.t('mobile'), icon: Icons.phone_android_rounded, keyboard: TextInputType.phone, maxLength: 10,
+                        formatters: [FilteringTextInputFormatter.digitsOnly],
+                        validator: (v) => _req('mobile', v, (s) => RegExp(r'^[6-9][0-9]{9}$').hasMatch(s), 'invalid_mobile'),
+                      ),
+                      AppField(
+                        controller: _c['email']!, label: L.t('gmail'), icon: Icons.mail_rounded, keyboard: TextInputType.emailAddress,
+                        validator: (v) => _req('email', v, (s) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(s), 'invalid_email'),
+                      ),
+                      AppField(controller: _c['promo_code']!, label: L.t('promo_optional'), icon: Icons.card_giftcard_rounded, capitalization: TextCapitalization.characters, validator: (v) => _server['promo_code']),
+                      AppField(
+                        controller: _c['password']!, label: L.t('password'), icon: Icons.lock_rounded, obscure: !_show, suffix: eye,
+                        validator: (v) {
+                          if (v == null || v.isEmpty) return L.t('required');
+                          if (v.length < 8 || !RegExp(r'[A-Za-z]').hasMatch(v) || !RegExp(r'[0-9]').hasMatch(v)) return L.t('invalid_password');
+                          return _server['password'];
+                        },
+                      ),
+                      AppField(
+                        controller: _c['confirm_password']!, label: L.t('confirm_password'), icon: Icons.lock_reset_rounded, obscure: !_show,
+                        validator: (v) {
+                          if (v == null || v.isEmpty) return L.t('required');
+                          if (v != _c['password']!.text) return L.t('password_mismatch');
+                          return _server['confirm_password'];
+                        },
+                      ),
+                      const SizedBox(height: 4),
+                      GradientButton(label: L.t('create_account'), onPressed: _submit, loading: _busy, icon: Icons.rocket_launch_rounded),
+                      const SizedBox(height: 6),
+                    ]),
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: AppField(
-                    controller: _c['last_name']!, label: L.t('last_name'), capitalization: TextCapitalization.words,
-                    validator: (v) => _req('last_name', v, (s) => RegExp(r"^[A-Za-z .'-]{1,50}$").hasMatch(s) || s.runes.any((r) => r > 127), 'invalid_name'),
-                  ),
-                ),
-              ]),
-              AppField(
-                controller: _c['username']!, label: L.t('username'), icon: Icons.alternate_email_rounded, maxLength: 20,
-                formatters: [FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9_]'))],
-                validator: (v) => _req('username', v, (s) => RegExp(r'^[A-Za-z0-9_]{3,20}$').hasMatch(s), 'invalid_username'),
-              ),
-              AppField(
-                controller: _c['mobile']!, label: L.t('mobile'), icon: Icons.phone_android_rounded, keyboard: TextInputType.phone, maxLength: 10,
-                formatters: [FilteringTextInputFormatter.digitsOnly],
-                validator: (v) => _req('mobile', v, (s) => RegExp(r'^[6-9][0-9]{9}$').hasMatch(s), 'invalid_mobile'),
-              ),
-              AppField(
-                controller: _c['email']!, label: L.t('gmail'), icon: Icons.mail_outline_rounded, keyboard: TextInputType.emailAddress,
-                validator: (v) => _req('email', v, (s) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(s), 'invalid_email'),
-              ),
-              AppField(
-                controller: _c['promo_code']!, label: L.t('promo_optional'), icon: Icons.local_offer_outlined, capitalization: TextCapitalization.characters,
-                validator: (v) => _server['promo_code'],
-              ),
-              AppField(
-                controller: _c['password']!, label: L.t('password'), icon: Icons.lock_outline_rounded, obscure: !_show, suffix: eye,
-                validator: (v) {
-                  if (v == null || v.isEmpty) return L.t('required');
-                  if (v.length < 8 || !RegExp(r'[A-Za-z]').hasMatch(v) || !RegExp(r'[0-9]').hasMatch(v)) return L.t('invalid_password');
-                  return _server['password'];
-                },
-              ),
-              AppField(
-                controller: _c['confirm_password']!, label: L.t('confirm_password'), icon: Icons.lock_reset_rounded, obscure: !_show,
-                validator: (v) {
-                  if (v == null || v.isEmpty) return L.t('required');
-                  if (v != _c['password']!.text) return L.t('password_mismatch');
-                  return _server['confirm_password'];
-                },
-              ),
-              const SizedBox(height: 8),
-              GradientButton(label: L.t('create_account'), onPressed: _submit, icon: Icons.rocket_launch_rounded),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SuccessDialog extends StatefulWidget {
-  const _SuccessDialog();
-  @override
-  State<_SuccessDialog> createState() => _SuccessDialogState();
-}
-
-class _SuccessDialogState extends State<_SuccessDialog> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 700))..forward();
-
-  @override
-  void initState() {
-    super.initState();
-    Future.delayed(const Duration(milliseconds: 1800), () {
-      if (mounted) Navigator.of(context).pop();
-    });
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return PopScope(
-      canPop: false,
-      child: Dialog(
-        backgroundColor: AppColors.card,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            ScaleTransition(
-              scale: CurvedAnimation(parent: _c, curve: Curves.elasticOut),
-              child: Container(
-                width: 90,
-                height: 90,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const LinearGradient(colors: [Color(0xFF22C55E), Color(0xFF10B981)]),
-                  boxShadow: [BoxShadow(color: AppColors.green.withOpacity(0.5), blurRadius: 30)],
-                ),
-                child: const Icon(Icons.check_rounded, size: 54, color: Colors.white),
               ),
             ),
-            const SizedBox(height: 18),
-            Text(L.t('register_success'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 6),
-            Text(L.t('register_success_sub'), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textDim)),
+            Transform.translate(
+              offset: const Offset(0, -20),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text(L.t('have_account'), style: const TextStyle(color: AppColors.dim)),
+                TextButton(onPressed: () => Navigator.of(context).maybePop(), child: Text(L.t('login'), style: const TextStyle(fontWeight: FontWeight.w900))),
+              ]),
+            ),
+            const SizedBox(height: 10),
           ]),
         ),
       ),
