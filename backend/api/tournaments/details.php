@@ -12,7 +12,7 @@ if (!$t) json_error('Tournament not found', 404, 'not_found');
 
 $ms = $pdo->prepare(
     "SELECT m.id, m.match_code, m.name, m.image_path, m.start_at, m.max_slots, m.joined_count, m.entry_fee,
-            m.per_kill_reward, m.prize_pool, m.status, (p.id IS NOT NULL) AS is_joined
+            m.per_kill_reward, m.prize_pool, m.status, m.live_url, m.room_id, m.room_password, m.room_release_at, (p.id IS NOT NULL) AS is_joined
      FROM matches m
      LEFT JOIN tournament_participants p ON p.match_id = m.id AND p.user_id = ?
      WHERE m.tournament_id = ? AND m.status <> 'cancelled'
@@ -26,7 +26,8 @@ $matches = array_map(fn($m) => [
     'joined_count' => (int)$m['joined_count'], 'available_slots' => max(0, (int)$m['max_slots'] - (int)$m['joined_count']),
     'entry_fee' => (float)$m['entry_fee'], 'per_kill_reward' => (float)$m['per_kill_reward'],
     'prize_pool' => (float)$m['prize_pool'], 'status' => $m['status'], 'is_joined' => (bool)$m['is_joined'],
-], $ms->fetchAll());
+    'live_url' => $m['live_url'] ?: null,
+] + room_info($m, (bool)$m['is_joined']), $ms->fetchAll());
 
 json_ok(['tournament' => [
     'id' => (int)$t['id'], 'name' => $t['name'], 'image_url' => file_url($t['image_path']),

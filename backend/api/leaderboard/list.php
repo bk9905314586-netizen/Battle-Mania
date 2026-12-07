@@ -13,7 +13,7 @@ $pdo = db();
 
 $order = $sort === 'kills' ? 'l.total_kills DESC, l.winning_coins DESC' : 'l.winning_coins DESC, l.total_kills DESC';
 $st = $pdo->prepare(
-    "SELECT l.user_id, l.winning_coins, l.total_kills, u.username, p.avatar_path
+    "SELECT l.user_id, l.winning_coins, l.total_kills, l.matches_played, l.matches_won, u.username, p.avatar_path
      FROM leaderboard_stats l
      JOIN users u ON u.id = l.user_id AND u.status = 'active'
      LEFT JOIN user_profiles p ON p.user_id = u.id
@@ -27,13 +27,14 @@ $items = array_map(function ($r) use (&$rank, $u) {
     return [
         'rank' => $rank, 'username' => $r['username'], 'avatar_url' => avatar_url($r['avatar_path']),
         'winning_coins' => (float)$r['winning_coins'], 'total_kills' => (int)$r['total_kills'],
+        'matches_played' => (int)$r['matches_played'], 'matches_won' => (int)$r['matches_won'],
         'is_me' => (int)$r['user_id'] === $u['id'],
     ];
 }, $st->fetchAll());
 
 // My own rank (even when I am outside the top 100)
 $me = null;
-$ms = $pdo->prepare('SELECT winning_coins, total_kills FROM leaderboard_stats WHERE user_id = ? AND period_type = ? AND period_key = ?');
+$ms = $pdo->prepare('SELECT winning_coins, total_kills, matches_played, matches_won FROM leaderboard_stats WHERE user_id = ? AND period_type = ? AND period_key = ?');
 $ms->execute([$u['id'], $period, $key]);
 if ($m = $ms->fetch()) {
     if ($sort === 'kills') {
@@ -46,6 +47,7 @@ if ($m = $ms->fetch()) {
     $rq = $pdo->prepare("SELECT COUNT(*) + 1 FROM leaderboard_stats l JOIN users u ON u.id = l.user_id AND u.status = 'active'
                          WHERE l.period_type = ? AND l.period_key = ? AND $cond");
     $rq->execute(array_merge([$period, $key], $args));
-    $me = ['rank' => (int)$rq->fetchColumn(), 'winning_coins' => (float)$m['winning_coins'], 'total_kills' => (int)$m['total_kills']];
+    $me = ['rank' => (int)$rq->fetchColumn(), 'winning_coins' => (float)$m['winning_coins'], 'total_kills' => (int)$m['total_kills'],
+           'matches_played' => (int)$m['matches_played'], 'matches_won' => (int)$m['matches_won']];
 }
 json_ok(['period' => $period, 'sort' => $sort, 'period_key' => $key, 'items' => $items, 'me' => $me]);

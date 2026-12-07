@@ -2,12 +2,14 @@
 require_once __DIR__ . '/../../bootstrap.php';
 require_method('GET');
 $u = require_user();
-$st = db()->prepare('SELECT balance, total_deposited, total_withdrawn, total_winnings FROM wallets WHERE user_id = ?');
+$st = db()->prepare('SELECT balance, winning_balance, total_deposited, total_withdrawn, total_winnings FROM wallets WHERE user_id = ?');
 $st->execute([$u['id']]);
 $w = $st->fetch();
 if (!$w) json_error('Wallet not found', 404, 'wallet_not_found');
 json_ok([
     'balance'         => (float)$w['balance'],
+    'winning_balance' => (float)$w['winning_balance'],
+    'deposit_balance' => round((float)$w['balance'] - (float)$w['winning_balance'], 2),
     'total_deposited' => (float)$w['total_deposited'],
     'total_withdrawn' => (float)$w['total_withdrawn'],
     'total_winnings'  => (float)$w['total_winnings'],

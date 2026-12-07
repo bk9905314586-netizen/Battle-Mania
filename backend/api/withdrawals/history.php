@@ -23,7 +23,7 @@ $items = array_map(function ($r) use ($instr) {
     return [
         'request_id' => $r['request_id'], 'method' => $r['method'],
         'amount' => (float)$r['amount'], 'charge' => (float)$r['charge'], 'net_amount' => (float)$r['net_amount'],
-        'status' => $r['status'], 'note' => $r['admin_note'], 'payout_reference' => $r['payout_reference'],
+        'status' => $r['status'], 'note' => $r['admin_note'], 'payout_reference' => $r['method'] === 'google_play' ? null : $r['payout_reference'],
         'account_holder' => $r['account_holder'], 'account_number' => mask_account($r['account_number']),
         'ifsc_code' => $r['ifsc_code'], 'bank_name' => $r['bank_name'], 'upi_id' => $r['upi_id'],
         'created_at' => iso_date($r['created_at']), 'processed_at' => iso_date($r['processed_at']),

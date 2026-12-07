@@ -26,6 +26,8 @@ CREATE TABLE users (
   status         ENUM('active','blocked') NOT NULL DEFAULT 'active',
   block_reason   VARCHAR(255) NULL,
   promo_code_used VARCHAR(30) NULL,
+  referral_code  VARCHAR(12) NULL,
+  referred_by    BIGINT UNSIGNED NULL,
   last_login_at  DATETIME NULL,
   created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -33,6 +35,8 @@ CREATE TABLE users (
   UNIQUE KEY uq_users_username (username),
   UNIQUE KEY uq_users_mobile (mobile),
   UNIQUE KEY uq_users_email (email),
+  UNIQUE KEY uq_users_referral (referral_code),
+  KEY idx_users_referred_by (referred_by),
   KEY idx_users_status (status),
   KEY idx_users_created (created_at),
   CONSTRAINT chk_users_mobile CHECK (mobile REGEXP '^[6-9][0-9]{9}$')
@@ -189,6 +193,8 @@ CREATE TABLE matches (
   per_kill_reward DECIMAL(10,2) NOT NULL DEFAULT 0.00,
   prize_pool      DECIMAL(12,2) NOT NULL DEFAULT 0.00,
   rules           TEXT NULL,
+  live_url        VARCHAR(500) NULL,                -- YouTube / live stream link
+  prize_details   TEXT NULL,                        -- winner / reward details written by admin
   status          ENUM('upcoming','ongoing','result_pending','completed','cancelled') NOT NULL DEFAULT 'upcoming',
   results_approved TINYINT(1) NOT NULL DEFAULT 0,   -- guards against double reward payout
   results_approved_at DATETIME NULL,
@@ -255,14 +261,16 @@ CREATE TABLE match_results (
 CREATE TABLE wallets (
   id               BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   user_id          BIGINT UNSIGNED NOT NULL,
-  balance          DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+  balance          DECIMAL(14,2) NOT NULL DEFAULT 0.00,          -- total = deposit coins + winning coins
+  winning_balance  DECIMAL(14,2) NOT NULL DEFAULT 0.00,          -- part of balance that can be withdrawn
   total_deposited  DECIMAL(14,2) NOT NULL DEFAULT 0.00,
   total_withdrawn  DECIMAL(14,2) NOT NULL DEFAULT 0.00,
   total_winnings   DECIMAL(14,2) NOT NULL DEFAULT 0.00,
   updated_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_wallet_user (user_id),
   CONSTRAINT fk_wallet_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-  CONSTRAINT chk_wallet_balance CHECK (balance >= 0)   -- balance can never go negative
+  CONSTRAINT chk_wallet_balance CHECK (balance >= 0),   -- balance can never go negative
+  CONSTRAINT chk_wallet_winning CHECK (winning_balance >= 0 AND winning_balance <= balance)
 ) ENGINE=InnoDB;
 
 -- Use SELECT ... FOR UPDATE on the wallets row inside a transaction, then insert here.
@@ -408,6 +416,22 @@ CREATE TABLE leaderboard_stats (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
+-- 8b. REFERRALS
+-- ---------------------------------------------------------------------
+CREATE TABLE referrals (
+  id               BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  referrer_id      BIGINT UNSIGNED NOT NULL,
+  referred_id      BIGINT UNSIGNED NOT NULL,
+  reward_referrer  DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  reward_referred  DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_referred (referred_id),
+  KEY idx_referrer (referrer_id, created_at),
+  CONSTRAINT fk_ref_referrer FOREIGN KEY (referrer_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_ref_referred FOREIGN KEY (referred_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
 -- 9. PROMO CODES
 -- ---------------------------------------------------------------------
 CREATE TABLE promo_codes (
@@ -521,6 +545,10 @@ INSERT INTO app_settings (setting_key, setting_value) VALUES
   ('weekly_reset_day',       '1'),         -- 1 = Monday ... 7 = Sunday (IST)
   ('maintenance_mode',       '0'),
   ('signup_bonus',           '0'),
+  ('referral_enabled',       '1'),
+  ('referral_bonus_referrer','10'),
+  ('referral_bonus_new',     '5'),
+  ('redeem_instructions',    'Open Google Play Store > Profile > Payments & subscriptions > Redeem code, then enter the code.'),
   ('terms_conditions',       ''),
   ('privacy_policy',         ''),
   ('about_us',               '');

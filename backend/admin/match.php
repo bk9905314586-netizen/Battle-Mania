@@ -37,9 +37,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($slots < max(1, (int)$m['joined_count'])) throw new RuntimeException('Slots cannot be lower than players already joined (' . (int)$m['joined_count'] . ')');
             if ((int)$m['joined_count'] > 0 && to_cents($fee) !== to_cents($m['entry_fee'])) throw new RuntimeException('Entry fee cannot change after players have joined');
             if (!in_array($status, ['upcoming', 'ongoing', 'result_pending'], true)) throw new RuntimeException('Invalid status');
-            $pdo->prepare('UPDATE matches SET name=?, match_code=?, start_at=?, max_slots=?, entry_fee=?, per_kill_reward=?, prize_pool=?, rules=?, room_id=?, room_password=?, room_release_at=?, status=?, image_path=COALESCE(?, image_path) WHERE id=?')
+            $pdo->prepare('UPDATE matches SET name=?, match_code=?, start_at=?, max_slots=?, entry_fee=?, per_kill_reward=?, prize_pool=?, rules=?, live_url=?, prize_details=?, room_id=?, room_password=?, room_release_at=?, status=?, image_path=COALESCE(?, image_path) WHERE id=?')
                 ->execute([$name, $code, $start, $slots, $fee, post_num('per_kill_reward'), post_num('prize_pool'), mb_substr((string)($_POST['rules'] ?? ''), 0, 5000) ?: null,
-                           post_str('room_id', 50) ?: null, post_str('room_password', 50) ?: null, $release, $status, $img, $id]);
+                           post_str('live_url', 500) ?: null, mb_substr((string)($_POST['prize_details'] ?? ''), 0, 5000) ?: null, post_str('room_id', 50) ?: null, post_str('room_password', 50) ?: null, $release, $status, $img, $id]);
             if ($img) delete_upload($m['image_path']);
             admin_log('match.update', 'match', $id); flash('Match saved');
         } elseif ($act === 'save_prizes') {
@@ -101,9 +101,9 @@ echo '<div class="card"><h3>Match details & room</h3><form method="post" enctype
      f_input('Max slots', 'max_slots', $m['max_slots'], 'number', 'min="1"') . f_input('Entry fee', 'entry_fee', $m['entry_fee'], 'number', 'step="0.01" min="0"') .
      f_input('Per-kill reward', 'per_kill_reward', $m['per_kill_reward'], 'number', 'step="0.01" min="0"') . f_input('Prize pool', 'prize_pool', $m['prize_pool'], 'number', 'step="0.01" min="0"') .
      f_input('Room ID', 'room_id', $m['room_id']) . f_input('Room password', 'room_password', $m['room_password']) .
-     f_input('Show room details to players at (IST)', 'room_release_at', utc_to_ist_input($m['room_release_at']), 'datetime-local') .
+     f_input('Show room details to players at (IST) - leave EMPTY to show right away', 'room_release_at', utc_to_ist_input($m['room_release_at']), 'datetime-local') .
      f_select('Status', 'status', ['upcoming' => 'Upcoming (players can join)', 'ongoing' => 'Ongoing (joining closed)', 'result_pending' => 'Result pending'], $m['status']) .
-     f_input('Image (optional)', 'image', '', 'file', 'accept="image/*"') . '</div>' . f_text('Match rules', 'rules', $m['rules'], 3) . '<button class="btn">Save</button></fieldset></form></div>';
+     f_input('Image (optional)', 'image', '', 'file', 'accept="image/*"') . '</div>' . f_text('Match rules', 'rules', $m['rules'], 3) . f_input('Live stream link (YouTube etc.)', 'live_url', $m['live_url'], 'url') . f_text('Winner / prize details shown to players (example: Booyah 100 coins + 5 coins per kill)', 'prize_details', $m['prize_details'], 4) . '<button class="btn">Save</button></fieldset></form></div>';
 
 echo '<div class="card"><h3>Prize distribution</h3><p class="muted">One line per position: <b>position=coins</b> (optional label). Example: 1=500, 2=300, 3=100. Reward is paid <b>per player</b> at that position.</p>' .
      '<form method="post">' . csrf_field() . '<input type="hidden" name="action" value="save_prizes"><fieldset ' . $dis . ' style="border:0;padding:0;margin:0">' . f_text('Prizes', 'prizes', $prizeText, 6) . '<button class="btn">Save prizes</button></fieldset></form></div>';
@@ -114,12 +114,12 @@ else {
     $prizes = prize_map($pdo, $id); $perKill = to_cents($m['per_kill_reward']); $sum = 0;
     foreach ($players as $p) if ($p['status'] === 'joined') $sum += reward_parts($prizes, $perKill, $p['position'] !== null ? (int)$p['position'] : null, (int)$p['kills'], to_cents($p['bonus_reward'] ?? 0))[3];
     if (!$locked) echo '<form method="post">' . csrf_field() . '<input type="hidden" name="action" value="save_results">';
-    echo '<div class="scroll"><table><tr><th>Slot</th><th>Username</th><th>In-game name</th><th>Fee</th><th>Entry</th><th>Position</th><th>Kills</th><th>Bonus</th><th>Reward</th></tr>';
+    echo '<div class="scroll"><table><tr><th>Slot</th><th>Player ID</th><th>Username</th><th>In-game name</th><th>Fee</th><th>Entry</th><th>Position</th><th>Kills</th><th>Bonus</th><th>Reward</th></tr>';
     foreach ($players as $p) {
         $u = (int)$p['user_id'];
         if ($locked || $p['status'] !== 'joined') $cells = '<td>' . h($p['position']) . '</td><td>' . h($p['kills']) . '</td><td>' . money($p['bonus_reward']) . '</td>';
         else $cells = '<td><input style="width:80px" type="number" min="1" name="pos[' . $u . ']" value="' . h($p['position']) . '"></td><td><input style="width:80px" type="number" min="0" name="kills[' . $u . ']" value="' . h((int)$p['kills']) . '"></td><td><input style="width:90px" type="number" step="0.01" min="0" name="bonus[' . $u . ']" value="' . h($p['bonus_reward'] ?? 0) . '"></td>';
-        echo '<tr><td>' . (int)$p['slot_number'] . '</td><td><a href="user_view.php?id=' . $u . '">' . h($p['username']) . '</a></td><td>' . h($p['in_game_name']) . '</td><td>' . money($p['entry_fee_paid']) . '</td><td>' . badge($p['status']) . '</td>' . $cells . '<td>' . money($p['total_reward']) . '</td></tr>';
+        echo '<tr><td>' . (int)$p['slot_number'] . '</td><td>' . h($p['player_id']) . '</td><td><a href="user_view.php?id=' . $u . '">' . h($p['username']) . '</a> <a class="muted" href="user_view.php?id=' . $u . '">[block/view]</a></td><td>' . h($p['in_game_name']) . '</td><td>' . money($p['entry_fee_paid']) . '</td><td>' . badge($p['status']) . '</td>' . $cells . '<td>' . money($p['total_reward']) . '</td></tr>';
     }
     echo '</table></div>';
     if (!$locked) echo '<p class="muted">Payout if approved now: <b>' . fmt_cents($sum) . '</b> coins (prize pool ' . money($m['prize_pool']) . ')</p><button class="btn ghost">Save results</button></form>' .

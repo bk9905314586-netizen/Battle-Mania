@@ -9,11 +9,6 @@ $ign = str_in('in_game_name', 50);
 if ($matchId <= 0) json_error('Invalid match', 422, 'validation_error');
 
 $pdo = db();
-if ($ign === '') {
-    $q = $pdo->prepare('SELECT free_fire_name FROM user_profiles WHERE user_id = ?');
-    $q->execute([$u['id']]);
-    $ign = (string)$q->fetchColumn();
-}
 if ($ign === '') json_error('Enter your Free Fire in-game name', 422, 'validation_error', ['in_game_name' => 'In-game name is required']);
 
 try {
@@ -52,7 +47,7 @@ try {
     $pdo->commit();
 } catch (WalletException $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
-    if ($e->errCode === 'insufficient_balance') json_error('Not enough coins. Please add coins to your wallet.', 402, 'insufficient_balance');
+    if ($e->errCode === 'insufficient_balance') json_error('Not enough deposit coins. Add coins to join (winning coins cannot be used to join).', 402, 'insufficient_balance');
     if ($e->errCode === 'duplicate_transaction')  json_error('You have already joined this match', 409, 'already_joined');
     throw $e;
 } catch (PDOException $e) {

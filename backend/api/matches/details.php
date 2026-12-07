@@ -19,8 +19,8 @@ $ps->execute([$id, $u['id']]);
 $mine = $ps->fetch();
 
 // Room ID / password only for joined players, and only after the admin's release time
-$roomVisible = $mine && $m['room_release_at'] && strtotime($m['room_release_at'] . ' UTC') <= time()
-               && $m['room_id'] !== null && $m['room_id'] !== '';
+$room = room_info($m, (bool)$mine);
+$roomVisible = $room['room_visible'];
 
 $pr = $pdo->prepare('SELECT position, reward, label FROM match_prizes WHERE match_id = ? ORDER BY position');
 $pr->execute([$id]);
@@ -49,6 +49,18 @@ if ($mine && $m['results_approved']) {
     ];
 }
 
+$winners = [];
+if ((int)$m['results_approved'] === 1) {
+    $wq = $pdo->prepare("SELECT r.position, r.kills, r.total_reward, u.username, p.in_game_name
+                         FROM match_results r JOIN users u ON u.id = r.user_id
+                         LEFT JOIN tournament_participants p ON p.match_id = r.match_id AND p.user_id = r.user_id
+                         WHERE r.match_id = ? AND r.reward_credited = 1 AND r.total_reward > 0
+                         ORDER BY r.position IS NULL, r.position, r.total_reward DESC LIMIT 50");
+    $wq->execute([$id]);
+    $winners = array_map(fn($w) => ['position' => $w['position'] !== null ? (int)$w['position'] : null, 'kills' => (int)$w['kills'],
+        'reward' => (float)$w['total_reward'], 'username' => $w['username'], 'in_game_name' => $w['in_game_name']], $wq->fetchAll());
+}
+
 json_ok(['match' => [
     'id' => (int)$m['id'], 'match_code' => $m['match_code'], 'name' => $m['name'],
     'tournament_id' => (int)$m['tournament_id'], 'tournament_name' => $m['tournament_name'], 'game_mode' => $m['game_mode'],
@@ -63,5 +75,7 @@ json_ok(['match' => [
     'room_release_at' => iso_date($m['room_release_at']),
     'room_id' => $roomVisible ? $m['room_id'] : null,
     'room_password' => $roomVisible ? $m['room_password'] : null,
+    'live_url' => $m['live_url'] ?: null, 'prize_details' => $m['prize_details'] ?: null, 'results_approved' => (bool)$m['results_approved'],
+    'winners' => $winners,
     'prizes' => $prizes, 'players' => $players, 'my_result' => $result,
 ]]);

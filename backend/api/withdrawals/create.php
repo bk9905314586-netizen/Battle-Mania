@@ -56,10 +56,10 @@ try {
     $pdo->commit();
 } catch (WalletException $ex) {
     if ($pdo->inTransaction()) $pdo->rollBack();
-    if ($ex->errCode === 'insufficient_balance') json_error('Not enough coins in your wallet', 402, 'insufficient_balance');
+    if (in_array($ex->errCode, ['insufficient_balance', 'insufficient_winning'], true)) json_error('Only winning coins can be withdrawn. Not enough winning coins.', 402, 'insufficient_winning');
     throw $ex;
 }
 json_ok([
     'request_id' => $ref, 'status' => 'pending', 'amount' => $amount,
-    'charge' => $chargeCents / 100, 'net_amount' => $netCents / 100, 'wallet_balance' => (float)$w['balance_after'],
+    'charge' => $chargeCents / 100, 'net_amount' => $netCents / 100, 'wallet_balance' => (float)$w['balance_after'], 'winning_balance' => (float)$w['winning_after'],
 ], 'Withdrawal request submitted');
