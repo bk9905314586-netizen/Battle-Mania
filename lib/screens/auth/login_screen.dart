@@ -122,7 +122,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 TextButton(onPressed: () => Navigator.of(context).push(slideRoute(const RegisterScreen())), child: Text(L.t('create_account'), style: const TextStyle(fontWeight: FontWeight.w900))),
               ]),
             ),
-            const SizedBox(height: 10),
+            const PerkRow(),
           ]),
         ),
       ),

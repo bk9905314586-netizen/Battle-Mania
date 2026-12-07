@@ -272,7 +272,7 @@ class ContestListScreen extends StatefulWidget {
 }
 
 class _ContestListScreenState extends State<ContestListScreen> {
-  late String _scope = widget.tab == 'completed' ? 'all' : 'mine';
+  late String _scope = 'all';
   int _reload = 0;
 
   @override
@@ -306,7 +306,7 @@ class MyContestsTab extends StatefulWidget {
 
 class _MyContestsTabState extends State<MyContestsTab> {
   String _tab = 'upcoming';
-  String _scope = 'mine';
+  String _scope = 'all';
   int _reload = 0;
 
   @override
@@ -320,7 +320,6 @@ class _MyContestsTabState extends State<MyContestsTab> {
           value: _tab,
           onChanged: (v) => setState(() {
             _tab = v;
-            _scope = v == 'completed' ? 'all' : 'mine';
           }),
         ),
         ScopeChips(value: _scope, onChanged: (v) => setState(() => _scope = v)),

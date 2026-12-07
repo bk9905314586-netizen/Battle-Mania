@@ -135,7 +135,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 TextButton(onPressed: () => Navigator.of(context).maybePop(), child: Text(L.t('login'), style: const TextStyle(fontWeight: FontWeight.w900))),
               ]),
             ),
-            const SizedBox(height: 10),
+            const PerkRow(),
           ]),
         ),
       ),

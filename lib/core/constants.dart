@@ -1,6 +1,6 @@
 // ============ EDIT THIS ============
 // Your backend folder URL, with trailing slash. Use https.
-const String kBackendBase = 'https://battlemania-api.onrender.com/';
+const String kBackendBase = 'https://yourdomain.com/backend/';
 // ===================================
 
 const String kApiBase = '${kBackendBase}api/';

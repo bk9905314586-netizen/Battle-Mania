@@ -368,6 +368,9 @@ const Map<String, String> _en = {
   'your_deposit_coins': 'Your deposit coins',
   'your_referral_code': 'Your referral code',
   'promo_optional': 'Promo / referral code (optional)',
+  'perk_fast': 'Quick join',
+  'perk_win': 'Win coins',
+  'perk_secure': 'Secure',
 };
 
 const Map<String, String> _hi = {
@@ -682,4 +685,7 @@ const Map<String, String> _hi = {
   'your_deposit_coins': 'आपके डिपॉज़िट कॉइन',
   'your_referral_code': 'आपका रेफ़रल कोड',
   'promo_optional': 'प्रोमो / रेफ़रल कोड (वैकल्पिक)',
+  'perk_fast': 'तुरंत जॉइन',
+  'perk_win': 'कॉइन जीतें',
+  'perk_secure': 'सुरक्षित',
 };
